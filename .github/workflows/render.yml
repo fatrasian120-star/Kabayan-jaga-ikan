@@ -1,0 +1,36 @@
+name: render
+on: workflow_dispatch
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq kabayan-github.zip -x ".github/*"
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: node render.mjs --fps 30 --shard ${{ matrix.shard }} --shards 20 --limit 100000
+      - uses: actions/upload-artifact@v4
+        with: {name: "frames-${{ matrix.shard }}", path: out/frames, retention-days: 3}
+  gabung:
+    needs: frames
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq kabayan-github.zip -x ".github/*"
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "frames-*", path: out/frames, merge-multiple: true}
+      - run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          npm install
+          node render.mjs --fps 30 --gabung
+      - uses: actions/upload-artifact@v4
+        with: {name: video-final, path: out/kabayan_final.mp4}
